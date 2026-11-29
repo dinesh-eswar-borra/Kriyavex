@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+*.log
+credentials/
+private/
+.n8n/
+__pycache__/

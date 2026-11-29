@@ -1,0 +1,200 @@
+{
+  "name": "Kriyavex - Master Workflow V1",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -208,
+        0
+      ],
+      "id": "3df0e441-8ae2-44be-9429-974c5767fd3c",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "RESELECT_LEAD_FINDER_V1"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        224,
+        0
+      ],
+      "id": "168a5794-10c0-4c16-b85a-3923b3c33ab1",
+      "name": "Call 'Kriyavex - Lead Finder V1'",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "RESELECT_CONTACT_FINDER_V1"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        448,
+        0
+      ],
+      "id": "83e0fd3f-72ef-4098-912d-9b68843c1846",
+      "name": "Call 'Kriyavex - Contact Finder V1'",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "RESELECT_PROJECT_HUNTER_V1"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        672,
+        0
+      ],
+      "id": "890f149f-3103-4554-9156-02d6a9254ef4",
+      "name": "Call 'Kriyavex - Project Hunter V1'",
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d5f817a1-7c71-427b-a84c-efb814915eff",
+              "name": "industry",
+              "value": "Real Estate",
+              "type": "string"
+            },
+            {
+              "id": "63f8404b-09b3-42ff-addb-4ee70b33d27e",
+              "name": "location",
+              "value": "Hyderabad, India",
+              "type": "string"
+            },
+            {
+              "id": "1968d987-4871-414d-983f-ec2830ab5f78",
+              "name": "limit",
+              "value": 3,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        16,
+        0
+      ],
+      "id": "f660bfb9-37ac-4e1f-b788-975ca69627ad",
+      "name": "Campaign Configuration"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Campaign Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'Kriyavex - Lead Finder V1'": {
+      "main": [
+        [
+          {
+            "node": "Call 'Kriyavex - Contact Finder V1'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'Kriyavex - Contact Finder V1'": {
+      "main": [
+        [
+          {
+            "node": "Call 'Kriyavex - Project Hunter V1'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'Kriyavex - Project Hunter V1'": {
+      "main": [
+        []
+      ]
+    },
+    "Campaign Configuration": {
+      "main": [
+        [
+          {
+            "node": "Call 'Kriyavex - Lead Finder V1'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

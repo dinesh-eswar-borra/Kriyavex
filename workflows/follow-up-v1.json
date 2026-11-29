@@ -1,0 +1,388 @@
+{
+  "name": "Kriyavex - Follow-up V1",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "b262b891-2914-43b1-ade5-208d85eb0bcc",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_SPREADSHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Status",
+              "lookupValue": "Sent"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": false
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "id": "6bc276f5-a02a-433f-804f-0159ccb3e494",
+      "name": "Get row(s) in sheet",
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "936ce083-e5ca-4f7f-ae28-89f3aa8255ba",
+              "leftValue": "={{ \n  $json.Status === \"Sent\" &&\n  !!$json.Lead_ID &&\n  !!String($json.Email || \"\").trim() &&\n  /^\\d{4}-\\d{2}-\\d{2}$/.test(String($json.Follow_Up_Date || \"\")) &&\n  $json.Follow_Up_Date <= $now.setZone(\"Asia/Kolkata\").toFormat(\"yyyy-MM-dd\") &&\n  !/Follow-up sent|Opted out|Do not contact/i.test($json.Notes || \"\")\n}}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        448,
+        0
+      ],
+      "id": "6fec7ad5-0249-47bc-8913-434bc8cb3e4a",
+      "name": "Filter Due Follow-ups"
+    },
+    {
+      "parameters": {
+        "resource": "thread",
+        "operation": "get",
+        "threadId": "={{ ($json.Notes || \"\").match(/Thread ID:\\s*([a-zA-Z0-9]+)/)?.[1] || \"\" }}",
+        "simple": false,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        640,
+        16
+      ],
+      "id": "dead3ba0-16c5-4332-abad-3f1233cffba2",
+      "name": "Get a thread"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const lead = $('Filter Due Follow-ups').item.json;\n\nconst messages = $json.messages;\n\nconst notes = String(lead.Notes || \"\");\n\nconst originalId = notes.match(\n  /Gmail Message ID:\\s*([a-zA-Z0-9]+)/\n)?.[1];\n\nconst threadId = notes.match(\n  /Thread ID:\\s*([a-zA-Z0-9]+)/\n)?.[1];\n\nif (\n  !Array.isArray(messages) ||\n  !messages.length ||\n  $json.id !== threadId ||\n  !originalId ||\n  !messages.some(m => m.id === originalId)\n) {\n  throw new Error(\"Unable to verify Gmail thread\");\n}\n\nconst incoming = messages.filter(message => {\n  const labels = (message.labels || message.labelIds || [])\n    .map(label => typeof label === \"string\" ? label : label.id);\n\n  return !labels.includes(\"SENT\") &&\n         !labels.includes(\"DRAFT\");\n});\n\nif (incoming.length > 0) {\n  return {\n    json: {\n      Lead_ID: lead.Lead_ID,\n      Email_Subject: lead.Email_Subject,\n      Email_Draft: lead.Email_Draft,\n      Status: \"Replied\",\n      Follow_Up_Date: \"\",\n      Notes: notes + \" | Incoming reply detected\"\n    }\n  };\n}\n\nconst draft = `Hi ${lead.Business_Name} Team,\n\nI wanted to briefly follow up on my previous email regarding business automation.\n\nAt Kriyavex, we'd be happy to demonstrate how automating repetitive customer inquiries and follow-ups could help your team save time and focus on interested customers.\n\nWould you be open to a short discussion to see whether this could be useful for your business?\n\nIf this isn't relevant to your current priorities, no problem at all.\n\nBest regards,\nKriyavex`;\n\nreturn {\n  json: {\n    Lead_ID: lead.Lead_ID,\n    Business_Name: lead.Business_Name,\n    Email: lead.Email,\n    Email_Subject: \"Re: \" + lead.Email_Subject,\n    Email_Draft: draft,\n    Status: \"Follow-up Ready\",\n    Follow_Up_Date: \"\",\n    Notes: notes + \" | Follow-up draft prepared\"\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        864,
+        16
+      ],
+      "id": "4d6d6af6-a75a-4127-8edd-7c54fab89b33",
+      "name": "Check Replies and Prepare Draft"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_SPREADSHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Lead_ID": "={{ $json.Lead_ID }}",
+            "Email_Subject": "={{ $json.Email_Subject }}",
+            "Email_Draft": "={{ $json.Email_Draft }}",
+            "Status": "={{ $json.Status }}",
+            "Follow_Up_Date": "={{ $json.Follow_Up_Date }}",
+            "Notes": "={{ $json.Notes }}"
+          },
+          "matchingColumns": [
+            "Lead_ID"
+          ],
+          "schema": [
+            {
+              "id": "Lead_ID",
+              "displayName": "Lead_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Business_Name",
+              "displayName": "Business_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Industry",
+              "displayName": "Industry",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Website",
+              "displayName": "Website",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Location",
+              "displayName": "Location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Business_Problem",
+              "displayName": "Business_Problem",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Proposed_Automation",
+              "displayName": "Proposed_Automation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Lead_Score",
+              "displayName": "Lead_Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Email_Subject",
+              "displayName": "Email_Subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email_Draft",
+              "displayName": "Email_Draft",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Date_Added",
+              "displayName": "Date_Added",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Follow_Up_Date",
+              "displayName": "Follow_Up_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Notes",
+              "displayName": "Notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1088,
+        16
+      ],
+      "id": "7030b660-5ed4-40c7-b4cd-d21e75cfe431",
+      "name": "Update row in sheet"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Filter Due Follow-ups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Due Follow-ups": {
+      "main": [
+        [
+          {
+            "node": "Get a thread",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a thread": {
+      "main": [
+        [
+          {
+            "node": "Check Replies and Prepare Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Replies and Prepare Draft": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
